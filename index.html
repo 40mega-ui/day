@@ -1,0 +1,486 @@
+﻿<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>生後日数計算シミュレーター</title>
+    <!-- Tailwind CSSの読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* カスタムのフォントと少しの微調整 */
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* 入力欄のフォーカス時のスタイルを少し柔らかくする */
+        input:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+            border-color: #3b82f6;
+        }
+    </style>
+</head>
+<body class="min-h-screen py-10 px-4">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
+        
+        <!-- ヘッダー部分 -->
+        <div class="bg-gradient-to-r from-blue-500 to-indigo-600 py-6 px-8 text-white">
+            <h1 class="text-2xl font-bold flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-cake"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2 1 2 1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/></svg>
+                生まれてから今日までの日数計算シミュレーター
+            </h1>
+            <p class="mt-2 text-blue-100 text-sm">
+                生年月日を手入力するか、著名人やグループ名を入力して「<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="inline-block align-text-bottom"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> 検索」を押すと、今日（<span id="today-display" class="font-bold border-b border-blue-300"></span>）までの日数が自動で計算されます。
+            </p>
+        </div>
+
+        <!-- フォームコンテナ -->
+        <div class="p-6 md:p-8">
+            <div class="space-y-6" id="form-container">
+                <!-- JavaScriptで10個のフォームを生成します -->
+            </div>
+
+            <!-- 全体クリアボタン & 保存ボタン -->
+            <div class="mt-10 flex justify-end gap-4">
+                <button onclick="showClearModal()" class="px-6 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium">
+                    入力をすべてクリア
+                </button>
+                <button onclick="saveData()" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors text-sm font-medium flex items-center gap-2 shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-save"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/></svg>
+                    保存する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- クリア確認モーダル -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-6 max-w-sm w-full mx-4 shadow-2xl transform transition-all">
+            <h3 class="text-lg font-bold text-gray-800 mb-2">確認</h3>
+            <p class="text-sm text-gray-600 mb-6">すべての入力をクリアしますか？</p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeModal()" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 text-sm font-medium transition-colors">
+                    キャンセル
+                </button>
+                <button onclick="executeClearAll()" class="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 text-sm font-medium transition-colors">
+                    クリアする
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 通知トースト -->
+    <div id="toast" class="fixed bottom-5 right-5 transform transition-all duration-300 translate-y-20 opacity-0 bg-gray-800 text-white px-6 py-3 rounded-xl shadow-lg z-50 flex items-center gap-3">
+        <div id="toast-icon"></div>
+        <span id="toast-message" class="text-sm font-medium">保存しました</span>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 今日の日付を取得・表示
+        const today = new Date();
+        today.setHours(0, 0, 0, 0); // 時間をリセットして純粋な日付のみにする
+
+        // 今日の日付をヘッダーに表示 (YYYY年MM月DD日)
+        const options = { year: 'numeric', month: 'long', day: 'numeric' };
+        document.getElementById('today-display').textContent = today.toLocaleDateString('ja-JP', options);
+
+        // フォームを10個生成する関数
+        function generateForms() {
+            const container = document.getElementById('form-container');
+            let html = '';
+
+            // ヘッダー行 (PCのみ表示)
+            html += `
+                <div class="hidden md:grid md:grid-cols-12 gap-4 text-sm font-semibold text-gray-500 pb-2 border-b">
+                    <div class="col-span-4 pl-2">お名前 / 著名人・グループ名</div>
+                    <div class="col-span-4 pl-2">生年月日</div>
+                    <div class="col-span-4 text-right pr-2">生まれてからの日数</div>
+                </div>
+            `;
+
+            for (let i = 1; i <= 10; i++) {
+                html += `
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-6 items-start p-4 bg-gray-50 rounded-xl border border-gray-100 hover:border-blue-200 hover:shadow-sm transition-all">
+                        
+                        <!-- 名前入力 & 検索機能 -->
+                        <div class="md:col-span-4">
+                            <label class="block md:hidden text-xs font-semibold text-gray-500 mb-1">お名前 / 著名人・グループ名</label>
+                            <div class="flex gap-2">
+                                <input type="text" id="name-${i}" placeholder="例: 大谷翔平、乃木坂46" 
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-gray-700 bg-white">
+                                <button id="search-btn-${i}" onclick="searchPerson(${i})" 
+                                    class="shrink-0 px-3 py-2 bg-blue-50 text-blue-600 border border-blue-200 rounded-lg hover:bg-blue-100 hover:border-blue-300 transition text-sm font-medium flex items-center justify-center min-w-[70px]">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search mr-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                    検索
+                                </button>
+                            </div>
+                            <div id="search-error-${i}" class="text-xs text-red-500 mt-1 min-h-[1rem]"></div>
+                        </div>
+
+                        <!-- 生年月日入力 -->
+                        <div class="md:col-span-4">
+                            <label class="block md:hidden text-xs font-semibold text-gray-500 mb-1">生年月日</label>
+                            <input type="date" id="dob-${i}" onchange="calculateDays(${i})" 
+                                class="w-full px-4 py-2 border border-gray-300 rounded-lg text-gray-700 bg-white cursor-pointer mt-0 md:mt-0">
+                        </div>
+
+                        <!-- 結果表示 -->
+                        <div class="md:col-span-4 text-left md:text-right pt-2 md:pt-0 border-t md:border-0 border-gray-200 flex flex-col justify-center h-full mt-2 md:mt-0 pb-2 md:pb-0">
+                            <div class="flex items-baseline justify-start md:justify-end gap-1 w-full">
+                                <span class="text-gray-400 text-sm md:hidden">結果: </span>
+                                <span id="result-${i}" class="text-3xl font-bold text-gray-300 tracking-tight ml-auto md:ml-0">
+                                    ----
+                                </span>
+                                <span class="text-gray-500 font-medium">日</span>
+                            </div>
+                            <div id="age-${i}" class="text-gray-500 font-medium hidden text-xs md:text-sm mt-1 text-left md:text-right w-full"></div>
+                        </div>
+                    </div>
+                `;
+            }
+            container.innerHTML = html;
+        }
+
+        // Wikidata APIを使って著名人の生年月日を検索・取得する関数
+        async function searchPerson(index) {
+            const nameInput = document.getElementById(`name-${index}`).value.trim();
+            const errorSpan = document.getElementById(`search-error-${index}`);
+            const searchBtn = document.getElementById(`search-btn-${index}`);
+            
+            if (!nameInput) {
+                errorSpan.textContent = "名前を入力してください";
+                return;
+            }
+
+            // UIを検索中状態にする
+            errorSpan.textContent = "";
+            searchBtn.disabled = true;
+            searchBtn.innerHTML = '<span class="animate-pulse flex items-center"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search mr-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>検索中</span>';
+            searchBtn.classList.add('opacity-50', 'cursor-not-allowed');
+
+            try {
+                // 1. 名前からエンティティ(ID)を検索
+                const searchUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(nameInput)}&language=ja&format=json&origin=*`;
+                const searchRes = await fetch(searchUrl);
+                const searchData = await searchRes.json();
+
+                if (!searchData.search || searchData.search.length === 0) {
+                    throw new Error("データが見つかりませんでした");
+                }
+
+                const entityId = searchData.search[0].id;
+
+                // 2. グループかどうかを判定し、主要メンバーの生年月日を取得 (SPARQLクエリ)
+                // DISTINCTを追加し、重複を除外。取得上限も30件に増やして10人を確保しやすくする
+                const sparqlQuery = `
+                SELECT DISTINCT ?memberLabel ?birthdate WHERE {
+                  { ?member wdt:P463 wd:${entityId}. } UNION
+                  { wd:${entityId} wdt:P527 ?member. }
+                  ?member wdt:P569 ?birthdate.
+                  SERVICE wikibase:label { bd:serviceParam wikibase:language "ja,en". }
+                }
+                LIMIT 30
+                `;
+                const sparqlUrl = `https://query.wikidata.org/sparql?query=${encodeURIComponent(sparqlQuery)}`;
+                
+                let isGroup = false;
+                try {
+                    const sparqlRes = await fetch(sparqlUrl, {
+                        headers: { 'Accept': 'application/sparql-results+json' }
+                    });
+                    if (sparqlRes.ok) {
+                        const sparqlData = await sparqlRes.json();
+                        if (sparqlData.results && sparqlData.results.bindings.length > 0) {
+                            isGroup = true;
+                            const members = sparqlData.results.bindings;
+                            
+                            // 重複チェック用のリストを用意
+                            const seenNames = new Set();
+                            let targetIndex = 1; // 1行目から順番に入力
+                            
+                            // メンバーを上から順にセットする（最大10人まで）
+                            for (let i = 0; i < members.length && targetIndex <= 10; i++) {
+                                const memberName = members[i].memberLabel.value;
+                                
+                                // すでに表示した名前ならスキップ（重複排除）
+                                if (seenNames.has(memberName)) continue;
+                                seenNames.add(memberName);
+
+                                const birthDateFull = members[i].birthdate.value; // 例: 1998-08-10T00:00:00Z
+                                const dateMatch = birthDateFull.match(/^(\d{4}-\d{2}-\d{2})/);
+                                
+                                if (dateMatch && dateMatch[1]) {
+                                    document.getElementById(`name-${targetIndex}`).value = memberName;
+                                    document.getElementById(`dob-${targetIndex}`).value = dateMatch[1];
+                                    document.getElementById(`search-error-${targetIndex}`).textContent = "";
+                                    calculateDays(targetIndex);
+                                    
+                                    targetIndex++; // 正常に入力できたら次の行へ進む
+                                }
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.warn("グループメンバーの取得に失敗しました", e);
+                }
+
+                if (!isGroup) {
+                    // 3. 単独エンティティとしての詳細情報を取得（個人の場合）
+                    const entityUrl = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${entityId}&languages=ja&props=claims&format=json&origin=*`;
+                    const entityRes = await fetch(entityUrl);
+                    const entityData = await entityRes.json();
+
+                    const claims = entityData.entities[entityId].claims;
+                    let birthTime = null;
+
+                    // P569: 生年月日, P571: 設立日/結成日
+                    if (claims.P569) {
+                        birthTime = claims.P569[0].mainsnak.datavalue.value.time;
+                    } else if (claims.P571) {
+                        birthTime = claims.P571[0].mainsnak.datavalue.value.time;
+                    }
+
+                    if (!birthTime) {
+                        throw new Error("生年月日・結成日のデータがありません");
+                    }
+
+                    // 4. 取得した日付データのパース (+YYYY-MM-DD形式)
+                    const dateMatch = birthTime.match(/[+-](\d{4}-\d{2}-\d{2})/);
+                    
+                    if (dateMatch && dateMatch[1]) {
+                        // 古いデータ等で月や日が00になっている場合を01に修正してフォームにセット
+                        let dateStr = dateMatch[1].replace(/-00/g, '-01'); 
+                        const dobInput = document.getElementById(`dob-${index}`);
+                        dobInput.value = dateStr;
+                        
+                        // 日数を計算
+                        calculateDays(index);
+                    } else {
+                        throw new Error("日付の形式が読み取れませんでした");
+                    }
+                }
+            } catch (error) {
+                errorSpan.textContent = error.message;
+                // エラーの場合は表示をリセット
+                const resultSpan = document.getElementById(`result-${index}`);
+                const ageSpan = document.getElementById(`age-${index}`);
+                resultSpan.textContent = "----";
+                resultSpan.className = "text-3xl font-bold text-gray-300 tracking-tight ml-auto md:ml-0";
+                ageSpan.classList.add('hidden');
+            } finally {
+                // UIを元に戻す
+                searchBtn.disabled = false;
+                searchBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-search mr-1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>検索';
+                searchBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        // 個別の計算関数
+        function calculateDays(index) {
+            const dateInput = document.getElementById(`dob-${index}`).value;
+            const resultSpan = document.getElementById(`result-${index}`);
+            const errorSpan = document.getElementById(`search-error-${index}`);
+            const ageSpan = document.getElementById(`age-${index}`);
+
+            // 手入力で変更された際など、エラー表示を消す
+            errorSpan.textContent = "";
+
+            if (!dateInput) {
+                resultSpan.textContent = "----";
+                resultSpan.className = "text-3xl font-bold text-gray-300 tracking-tight ml-auto md:ml-0";
+                ageSpan.classList.add('hidden');
+                return;
+            }
+
+            const birthDate = new Date(dateInput);
+            birthDate.setHours(0, 0, 0, 0);
+
+            if (birthDate > today) {
+                resultSpan.innerHTML = '<span class="text-lg">未来の日付です</span>';
+                resultSpan.className = "text-red-500 font-medium ml-auto md:ml-0";
+                ageSpan.classList.add('hidden');
+            } else {
+                const diffTime = today.getTime() - birthDate.getTime();
+                const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+                
+                // 年齢の計算
+                let age = today.getFullYear() - birthDate.getFullYear();
+                const m = today.getMonth() - birthDate.getMonth();
+                if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+                    age--; // 今年の誕生日がまだ来ていない場合は1歳引く
+                }
+
+                // 直近の誕生日からの日数を計算
+                const lastBirthday = new Date(birthDate.getFullYear() + age, birthDate.getMonth(), birthDate.getDate());
+                lastBirthday.setHours(0, 0, 0, 0);
+                const diffTimeFromLastBirthday = today.getTime() - lastBirthday.getTime();
+                const daysFromLastBirthday = Math.floor(diffTimeFromLastBirthday / (1000 * 60 * 60 * 24));
+
+                // 次の誕生日までの日数を計算
+                const nextBirthday = new Date(birthDate.getFullYear() + age + 1, birthDate.getMonth(), birthDate.getDate());
+                nextBirthday.setHours(0, 0, 0, 0);
+                const diffTimeNextBirthday = nextBirthday.getTime() - today.getTime();
+                const daysToNextBirthday = Math.ceil(diffTimeNextBirthday / (1000 * 60 * 60 * 24));
+
+                resultSpan.textContent = diffDays.toLocaleString();
+                resultSpan.className = "text-3xl md:text-4xl font-extrabold text-blue-600 tracking-tight ml-auto md:ml-0";
+                
+                // 年齢と次の誕生日までの日数の表示
+                ageSpan.textContent = `(${age}歳${daysFromLastBirthday}日) 誕生日まであと${daysToNextBirthday}日`;
+                ageSpan.classList.remove('hidden');
+            }
+        }
+
+        // クリア確認モーダルの表示・非表示制御
+        function showClearModal() {
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        // すべての入力をクリアする実行関数
+        function executeClearAll() {
+            for(let i = 1; i <= 10; i++) {
+                document.getElementById(`name-${i}`).value = "";
+                document.getElementById(`dob-${i}`).value = "";
+                document.getElementById(`search-error-${i}`).textContent = "";
+                calculateDays(i);
+            }
+            closeModal();
+        }
+
+        // --- 保存・復元機能 (Firebase) ---
+        let currentUser = null;
+        let db = null;
+        let appId = 'default-app-id';
+
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    console.warn("Firebase configuration not found. Saving is disabled.");
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                db = getFirestore(app);
+                appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        loadData(); // 認証後にデータを読み込む
+                    } else {
+                        currentUser = null;
+                    }
+                });
+            } catch (e) {
+                console.error("Firebase initialization failed:", e);
+            }
+        }
+
+        async function loadData() {
+            if (!currentUser || !db) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'saved_data', 'latest');
+                const docSnap = await getDoc(docRef);
+                
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    if (data.entries && data.entries.length > 0) {
+                        for (let i = 0; i < 10; i++) {
+                            if (data.entries[i]) {
+                                const targetIndex = i + 1;
+                                document.getElementById(`name-${targetIndex}`).value = data.entries[i].name || "";
+                                document.getElementById(`dob-${targetIndex}`).value = data.entries[i].dob || "";
+                                if (data.entries[i].dob) {
+                                    calculateDays(targetIndex);
+                                }
+                            }
+                        }
+                        showNotification("前回保存したデータを読み込みました。", "success");
+                    }
+                }
+            } catch (error) {
+                console.error("Error loading data:", error);
+            }
+        }
+
+        async function saveData() {
+            if (!currentUser || !db) {
+                showNotification("保存機能を利用できる状態ではありません。", "error");
+                return;
+            }
+            
+            const entries = [];
+            for (let i = 1; i <= 10; i++) {
+                entries.push({
+                    name: document.getElementById(`name-${i}`).value,
+                    dob: document.getElementById(`dob-${i}`).value
+                });
+            }
+            
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'saved_data', 'latest');
+                await setDoc(docRef, { entries: entries, updatedAt: new Date().toISOString() });
+                showNotification("データを保存しました。", "success");
+            } catch (error) {
+                console.error("Error saving data:", error);
+                showNotification("保存に失敗しました。", "error");
+            }
+        }
+
+        function showNotification(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+            
+            toastMessage.textContent = message;
+
+            const successIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+            const errorIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>';
+
+            toastIcon.innerHTML = type === 'success' ? successIcon : errorIcon;
+            
+            if (type === 'error') {
+                toast.classList.replace('bg-gray-800', 'bg-red-600');
+            } else {
+                toast.classList.replace('bg-red-600', 'bg-gray-800');
+            }
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // HTML側のイベントから呼び出せるようにグローバル(window)に紐付け
+        window.calculateDays = calculateDays;
+        window.searchPerson = searchPerson;
+        window.showClearModal = showClearModal;
+        window.closeModal = closeModal;
+        window.executeClearAll = executeClearAll;
+        window.saveData = saveData;
+
+        // 初期化: ページ読み込み時にフォームを生成
+        window.onload = () => {
+            generateForms();
+            initFirebase();
+        };
+    </script>
+</body>
+</html>
